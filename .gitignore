@@ -1,0 +1,18 @@
+# Local secrets & Tuya scan artifacts (NEVER commit)
+config.json
+tinytuya.json
+devices.json
+snapshot.json
+.env
+
+# Python / Virtual Environments
+__pycache__/
+*.py[cod]
+wizenv/
+venv/
+.venv/
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/

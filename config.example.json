@@ -1,0 +1,47 @@
+{
+  "wiz_lights": [
+    "192.168.1.101",
+    "192.168.1.102",
+    "192.168.1.103"
+  ],
+  "openrgb": {
+    "enabled": true,
+    "ip": "192.168.1.50",
+    "port": 6742,
+    "on_profile": "Daylight",
+    "off_profile": "Off"
+  },
+  "smart_plugs": [
+    {
+      "name": "Plug 1",
+      "id": "YOUR_TUYA_DEVICE_ID_1",
+      "ip": "192.168.1.201",
+      "key": "YOUR_16_CHAR_LOCAL_KEY_1",
+      "version": 3.3,
+      "dps": 1
+    },
+    {
+      "name": "Plug 2",
+      "id": "YOUR_TUYA_DEVICE_ID_2",
+      "ip": "192.168.1.202",
+      "key": "YOUR_16_CHAR_LOCAL_KEY_2",
+      "version": 3.3,
+      "dps": 1
+    }
+  ],
+  "gpio_pins": {
+    "encoder_a": 17,
+    "encoder_b": 22,
+    "encoder_btn": 23,
+    "daylight": 21,
+    "warm": 20,
+    "green": 16,
+    "focus": 12,
+    "blue": 26,
+    "pc_sync": 19,
+    "christmas": 27,
+    "party": 5,
+    "deepdive": 6,
+    "fireplace": 13
+  }
+}

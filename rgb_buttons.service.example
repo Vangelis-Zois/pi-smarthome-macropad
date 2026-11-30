@@ -1,0 +1,15 @@
+[Unit]
+Description=Raspberry Pi Local Smart-Room Macro-Pad Controller
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=YOUR_PI_USERNAME
+WorkingDirectory=/home/YOUR_PI_USERNAME/pi-macropad
+ExecStart=/home/YOUR_PI_USERNAME/pi-macropad/venv/bin/python3 -u /home/YOUR_PI_USERNAME/pi-macropad/button_light.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
