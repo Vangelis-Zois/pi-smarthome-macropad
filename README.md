@@ -2,7 +2,7 @@
 
 An embedded Linux hardware controller built on a Raspberry Pi 4B featuring a custom 3D-printed enclosure, 10 mechanical switches, and a rotary encoder. It provides zero-cloud, low-latency LAN control across **WiZ smart bulbs**, **OpenRGB PC lighting**, and **Tuya/Smart Life smart plugs** via an asynchronous Python daemon managed by `systemd`.
 
-![Macro-Pad Hero](assets/macropad_hero.jpg)
+![Macro-Pad Hero](photos/front.jpg)
 
 ---
 
@@ -77,7 +77,7 @@ All inputs use `gpiozero`'s internal pull-up resistors (`bounce_time=0.05`). Wir
 
 | Finished Build | Wiring & Internals |
 | :---: | :---: |
-| ![Macro-Pad Angle](assets/macropad_angle.jpg) | ![Macro-Pad Wiring](assets/macropad_wiring.jpg) |
+| ![Macro-Pad Angle](photos/side.jpg) | ![Macro-Pad Wiring](assets/bottomg.jpg) |
 
 ---
 
