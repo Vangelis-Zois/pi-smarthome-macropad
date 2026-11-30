@@ -1,8 +1,8 @@
 # Raspberry Pi Local Smart-Room Macro-Pad
 
-An embedded Linux hardware controller built on a Raspberry Pi 4B featuring a custom 3D-printed enclosure, 10 mechanical switches, and a rotary encoder. It provides zero-cloud, low-latency LAN control across **WiZ smart bulbs**, **OpenRGB PC lighting**, and **Tuya/Smart Life smart plugs** via an asynchronous Python daemon managed by `systemd`.
+An embedded Linux hardware controller built on a Raspberry Pi 4B featuring a custom 3D-printed under-desk enclosure, 10 mechanical switches, and a rotary encoder. It provides zero-cloud, low-latency LAN control across **WiZ smart bulbs**, **OpenRGB PC lighting**, and **Tuya/Smart Life smart plugs** via an asynchronous Python daemon managed by `systemd`.
 
-![Macro-Pad Hero](photos/front.jpg)
+![Macro-Pad Front View](photos/front.jpg)
 
 ---
 
@@ -13,8 +13,16 @@ An embedded Linux hardware controller built on a Raspberry Pi 4B featuring a cus
 - **Fault-Tolerant Concurrency:** Combines `asyncio` for fast UDP bulb broadcasts with dedicated per-plug worker threads to handle slow or single-socket IoT devices without blocking physical inputs.
 - **Debounced Rotary Dimmer:** Smooth hardware brightness control (10–255 in steps of 15) with a 200 ms debounce timer to prevent network flooding during rapid turns.
 - **Hardware PC Sync Toggle:** Dedicated switch to bind or unbind OpenRGB synchronization on the fly without touching config files.
-- **Custom Mechanical Design:** Parametric SolidWorks enclosure (`shell`) and rotary knob (`cap`) with print-ready and universal CAD exports.
+- **Custom Mechanical Design:** Parametric SolidWorks under-desk enclosure (`shell`) and rotary knob (`cap`) with print-ready and universal CAD exports.
 - **Headless Linux Deployment:** Runs automatically on boot as a `systemd` service with crash recovery and structured `journalctl` logging.
+
+---
+
+## Gallery
+
+| Side Profile | Underside & Ventilation |
+| :---: | :---: |
+| ![Macro-Pad Side Profile](photos/side.jpg) | ![Macro-Pad Underside](photos/bottom.jpg) |
 
 ---
 
@@ -22,11 +30,11 @@ An embedded Linux hardware controller built on a Raspberry Pi 4B featuring a cus
 
 ```text
 [10 Mechanical Switches + Rotary Encoder]
-                   │ (GPIO / Internal Pull-Up)
+                   │ (GPIO / Internal Pull-Up to GND)
                    ▼
       [Raspberry Pi 4B - button_light.py]
-       ├── asyncio (UDP, 1.0s timeout) ──────► WiZ Smart Bulbs
-       ├── OpenRGB Client (TCP :6742) ───────► PC OpenRGB SDK Server
+       ├── asyncio (UDP, 1.0s timeout) ───────► WiZ Smart Bulbs
+       ├── OpenRGB Client (TCP :6742) ────────► PC OpenRGB SDK Server
        └── Per-Plug Worker Threads (TCP :6668)► Tuya / Smart Life Plugs
 ```
 
@@ -41,43 +49,58 @@ To make local control reliable without freezing the rest of the macro-pad:
 
 ---
 
-## Hardware & Wiring
+## Hardware & Wiring Guide
 
 ### Bill of Materials
 - **Controller:** Raspberry Pi 4B (any 40-pin Raspberry Pi running Raspberry Pi OS works)
 - **Inputs:** 10x mechanical keyboard switches, 1x EC11 rotary encoder with push button
 - **Enclosure:** Custom 3D-printed shell and rotary cap (files in `cad/`)
-- **Wiring:** Hookup wire / jumper leads connecting each switch between its assigned GPIO pin and common `GND`
+- **Wiring:** Hookup wire / female Dupont jumper leads (no external resistors required)
 
-### Default GPIO Pinout (BCM Numbering)
+### Where to Wire What
 
-All inputs use `gpiozero`'s internal pull-up resistors (`bounce_time=0.05`). Wire one side of every switch (and the encoder's `GND` / switch common) to Raspberry Pi **Ground**.
+All switches and encoder inputs use `gpiozero`'s built-in internal pull-up resistors (`bounce_time=0.05`). That means every input simply shorts its assigned GPIO pin to **Ground (`GND`)** when pressed—**no 3.3V/5V power lines or external pull-up resistors are needed**.
 
-| Input | Default BCM Pin | Function | WiZ Action | OpenRGB Profile |
-| :--- | :---: | :--- | :--- | :--- |
-| **Rotary Encoder A** | `GPIO 17` | Brightness dial (CLK) | Brightness +15 / -15 (debounced) | — |
-| **Rotary Encoder B** | `GPIO 22` | Brightness dial (DT) | Brightness +15 / -15 (debounced) | — |
-| **Encoder Push** | `GPIO 23` | Master Power Toggle | Toggle ON/OFF (+ Smart Plugs) | `Daylight` / `Off` |
-| **Switch 1** | `GPIO 21` | Daylight White | Scene `12` (Brightness `255`) | `Daylight` |
-| **Switch 2** | `GPIO 20` | Cosy Warm | RGB `(255, 140, 30)` (Brightness `180`) | `Warm` |
-| **Switch 3** | `GPIO 16` | Jungle Mode | Scene `24` (Brightness `200`, Speed `40`) | `Green` |
-| **Switch 4** | `GPIO 12` | Optimal Focus | Color Temp `6500K` (Brightness `255`) | `Focus` |
-| **Switch 5** | `GPIO 26` | Ocean Mode | Scene `1` (Brightness `255`, Speed `45`) | `Blue` |
-| **Switch 6** | `GPIO 19` | PC Sync Toggle | Toggles OpenRGB sync (`BOUND`/`UNBOUND`) | — |
-| **Switch 7** | `GPIO 27` | Christmas Mode | Scene `27` (Brightness `200`) | `Christmas` |
-| **Switch 8** | `GPIO 5` | Party Mode | Scene `4` (Brightness `255`, Speed `40`) | `Focus` |
-| **Switch 9** | `GPIO 6` | Deepdive Mode | Scene `23` (Brightness `255`, Speed `40`) | `Blue` |
-| **Switch 10** | `GPIO 13` | Fireplace Mode | Scene `5` (Brightness `180`, Speed `20`) | `Warm` |
+```text
+10x Mechanical Switches (non-polarized)
+  Leg 1 (all switches daisy-chained) ───────────► Any Pi GND (e.g., Pin 34 or Pin 39)
+  Leg 2 (individual signal wire per switch) ────► Assigned GPIO Pin (see table below)
 
-*Pin mappings can be customized in `config.json` without editing `button_light.py`.*
+EC11 Rotary Encoder (5-pin bare encoder)
+  [3-pin rotation side]
+    Left/Outer Pin (A / CLK) ───────────────────► GPIO 17 (Physical Pin 11)
+    Center Pin     (Common)  ───────────────────► Pi GND  (Physical Pin 14)
+    Right/Outer Pin (B / DT) ───────────────────► GPIO 22 (Physical Pin 15)
+  [2-pin push-button side]
+    Switch Pin 1   (SW)      ───────────────────► GPIO 23 (Physical Pin 16)
+    Switch Pin 2   (GND)     ───────────────────► Pi GND  (Physical Pin 14)
+```
 
----
+> **Tips:**
+> - **Using a KY-040 breakout module?** Connect `CLK → Pin 11`, `DT → Pin 15`, `SW → Pin 16`, and `GND → Pin 14`. Leave `+` disconnected (or connect to **3.3V Pin 1** if your board requires it—never 5V, as Raspberry Pi GPIOs are strictly 3.3V).
+> - **Dial turning backward?** Swap the wires on `GPIO 17` and `GPIO 22` (or swap `encoder_a` and `encoder_b` in `config.json`).
+> - **Ground pins are interchangeable:** Physical pins `6, 9, 14, 20, 25, 30, 34, 39` are all internally tied to `GND`.
 
-## Gallery
+### Complete Pinout Table (BCM & Physical 40-Pin Header)
 
-| Finished Build | Wiring & Internals |
-| :---: | :---: |
-| ![Macro-Pad Angle](photos/side.jpg) | ![Macro-Pad Wiring](assets/bottomg.jpg) |
+| Input | BCM GPIO | Physical Pin | Function | WiZ Action | OpenRGB Profile |
+| :--- | :---: | :---: | :--- | :--- | :--- |
+| **Encoder A (CLK)** | `GPIO 17` | `Pin 11` | Brightness dial | Brightness +15 / -15 (debounced) | — |
+| **Encoder B (DT)** | `GPIO 22` | `Pin 15` | Brightness dial | Brightness +15 / -15 (debounced) | — |
+| **Encoder Push (SW)** | `GPIO 23` | `Pin 16` | Master Power Toggle | Toggle ON/OFF (+ Smart Plugs) | `Daylight` / `Off` |
+| **Switch 1** | `GPIO 21` | `Pin 40` | Daylight White | Scene `12` (Brightness `255`) | `Daylight` |
+| **Switch 2** | `GPIO 20` | `Pin 38` | Cosy Warm | RGB `(255, 140, 30)` (Brightness `180`) | `Warm` |
+| **Switch 3** | `GPIO 16` | `Pin 36` | Jungle Mode | Scene `24` (Brightness `200`, Speed `40`) | `Green` |
+| **Switch 4** | `GPIO 12` | `Pin 32` | Optimal Focus | Color Temp `6500K` (Brightness `255`) | `Focus` |
+| **Switch 5** | `GPIO 26` | `Pin 37` | Ocean Mode | Scene `1` (Brightness `255`, Speed `45`) | `Blue` |
+| **Switch 6** | `GPIO 19` | `Pin 35` | PC Sync Toggle | Toggles OpenRGB sync (`BOUND`/`UNBOUND`) | — |
+| **Switch 7** | `GPIO 27` | `Pin 13` | Christmas Mode | Scene `27` (Brightness `200`) | `Christmas` |
+| **Switch 8** | `GPIO 5` | `Pin 29` | Party Mode | Scene `4` (Brightness `255`, Speed `40`) | `Focus` |
+| **Switch 9** | `GPIO 6` | `Pin 31` | Deepdive Mode | Scene `23` (Brightness `255`, Speed `40`) | `Blue` |
+| **Switch 10** | `GPIO 13` | `Pin 33` | Fireplace Mode | Scene `5` (Brightness `180`, Speed `20`) | `Warm` |
+| **Common Ground** | `GND` | `Pins 14, 34, 39` | Shared return bus | Connects switch & encoder ground legs | — |
+
+*All pin assignments can be remapped in `config.json` without editing `button_light.py`.*
 
 ---
 
@@ -100,8 +123,8 @@ All mechanical files are located in the [`cad/`](cad/) directory:
 
 ```text
 pi-smarthome-macropad/
-├── assets/                       # Build photos and hardware media
 ├── cad/                          # Enclosure & rotary cap CAD (.SLDPRT, .STEP, .3MF, .STL)
+├── photos/                       # Build photos (front, side, bottom)
 ├── button_light.py               # Main async GPIO & LAN device controller
 ├── config.example.json           # Sanitized configuration template (copy to config.json)
 ├── requirements.txt              # Python package dependencies
