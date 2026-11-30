@@ -28,14 +28,37 @@ An embedded Linux hardware controller built on a Raspberry Pi 4B featuring a cus
 
 ## System Architecture
 
-```text
-[10 Mechanical Switches + Rotary Encoder]
-                   │ (GPIO / Internal Pull-Up to GND)
-                   ▼
-      [Raspberry Pi 4B - button_light.py]
-       ├── asyncio (UDP, 1.0s timeout) ───────► WiZ Smart Bulbs
-       ├── OpenRGB Client (TCP :6742) ────────► PC OpenRGB SDK Server
-       └── Per-Plug Worker Threads (TCP :6668)► Tuya / Smart Life Plugs
+```mermaid
+flowchart TB
+    subgraph HW["Hardware Interface (GPIO · Internal Pull-Up)"]
+        SW["10× Mechanical Switches<br/>Scenes & PC Sync"]
+        ENC["EC11 Rotary Encoder<br/>Dimmer + Push Button"]
+    end
+
+    subgraph PI["Raspberry Pi 4B · systemd (button_light.py)"]
+        GPIO["gpiozero Event Handler<br/>50 ms Debounce"]
+        DIAL["Brightness Timer<br/>200 ms Debounce"]
+        ASYNC["asyncio Dispatcher<br/>Non-Blocking"]
+        WORKER["Per-Plug Worker Threads<br/>Event Queue & State Coalescing"]
+    end
+
+    subgraph LAN["Local Network (Zero Cloud)"]
+        WIZ["WiZ Smart Bulbs<br/>UDP · 1.0 s Timeout"]
+        PC["OpenRGB SDK Server<br/>TCP :6742"]
+        TUYA["Tuya / Smart Life Plugs<br/>TCP :6668 · Single-Socket"]
+    end
+
+    SW -->|"Scene / PC Sync"| GPIO
+    ENC -->|"Push: Master Power"| GPIO
+    ENC -->|"Rotate: Brightness"| DIAL
+
+    DIAL --> ASYNC
+    GPIO --> ASYNC
+    GPIO -->|"Power Toggle"| WORKER
+
+    ASYNC -->|"UDP Broadcast"| WIZ
+    ASYNC -->|"If PC Sync Bound"| PC
+    WORKER -->|"3× Retry + Socket Close"| TUYA
 ```
 
 ### Engineering Notes: Solving Tuya Port `6668` Contention
@@ -59,24 +82,28 @@ To make local control reliable without freezing the rest of the macro-pad:
 
 ### Where to Wire What
 
-All switches and encoder inputs use `gpiozero`'s built-in internal pull-up resistors (`bounce_time=0.05`). That means every input simply shorts its assigned GPIO pin to **Ground (`GND`)** when pressed—**no 3.3V/5V power lines or external pull-up resistors are needed**.
+All switches and encoder inputs use `gpiozero`'s built-in internal pull-up resistors (`bounce_time=0.05`). Every input simply shorts its assigned GPIO pin to **Ground (`GND`)** when pressed—**no 3.3V/5V power lines or external pull-up resistors are needed**.
 
-```text
-10x Mechanical Switches (non-polarized)
-  Leg 1 (all switches daisy-chained) ───────────► Any Pi GND (e.g., Pin 34 or Pin 39)
-  Leg 2 (individual signal wire per switch) ────► Assigned GPIO Pin (see table below)
+```mermaid
+flowchart LR
+    subgraph INPUTS["Physical Inputs"]
+        S["10× Mechanical Switches<br/>Leg 1 (Daisy-Chained) & Leg 2"]
+        E["EC11 Rotary Encoder<br/>CLK · DT · SW · Common"]
+    end
 
-EC11 Rotary Encoder (5-pin bare encoder)
-  [3-pin rotation side]
-    Left/Outer Pin (A / CLK) ───────────────────► GPIO 17 (Physical Pin 11)
-    Center Pin     (Common)  ───────────────────► Pi GND  (Physical Pin 14)
-    Right/Outer Pin (B / DT) ───────────────────► GPIO 22 (Physical Pin 15)
-  [2-pin push-button side]
-    Switch Pin 1   (SW)      ───────────────────► GPIO 23 (Physical Pin 16)
-    Switch Pin 2   (GND)     ───────────────────► Pi GND  (Physical Pin 14)
+    subgraph PI["Raspberry Pi 40-Pin Header (Internal Pull-Up)"]
+        GND["Common GND<br/>Pins 14, 34, 39"]
+        SWP["Switch GPIOs<br/>5, 6, 12, 13, 16, 19, 20, 21, 26, 27"]
+        ENCP["Encoder GPIOs<br/>CLK → 17 (Pin 11)<br/>DT → 22 (Pin 15)<br/>SW → 23 (Pin 16)"]
+    end
+
+    S -->|"All Leg 1s"| GND
+    S -->|"Individual Leg 2s"| SWP
+    E -->|"Center + SW GND"| GND
+    E -->|"CLK / DT / SW"| ENCP
 ```
 
-> **Tips:**
+> **Wiring Tips:**
 > - **Using a KY-040 breakout module?** Connect `CLK → Pin 11`, `DT → Pin 15`, `SW → Pin 16`, and `GND → Pin 14`. Leave `+` disconnected (or connect to **3.3V Pin 1** if your board requires it—never 5V, as Raspberry Pi GPIOs are strictly 3.3V).
 > - **Dial turning backward?** Swap the wires on `GPIO 17` and `GPIO 22` (or swap `encoder_a` and `encoder_b` in `config.json`).
 > - **Ground pins are interchangeable:** Physical pins `6, 9, 14, 20, 25, 30, 34, 39` are all internally tied to `GND`.
@@ -129,7 +156,9 @@ pi-smarthome-macropad/
 ├── config.example.json           # Sanitized configuration template (copy to config.json)
 ├── requirements.txt              # Python package dependencies
 ├── rgb_buttons.service.example   # systemd unit file template
+├── .gitattributes                # Line-ending normalization
 ├── .gitignore                    # Excludes local keys, Tuya scan artifacts, and venvs
+├── README.md                     # Project documentation
 └── LICENSE                       # MIT License
 ```
 
