@@ -29,36 +29,59 @@ An embedded Linux hardware controller built on a Raspberry Pi 4B featuring a cus
 ## System Architecture
 
 ```mermaid
-flowchart TB
-    subgraph HW["Hardware Interface (GPIO · Internal Pull-Up)"]
-        SW["10× Mechanical Switches<br/>Scenes & PC Sync"]
-        ENC["EC11 Rotary Encoder<br/>Dimmer + Push Button"]
+%%{init: {"theme": "dark", "themeVariables": {"edgeLabelBackground": "#0d1117", "fontFamily": "ui-sans-serif, system-ui, -apple-system, sans-serif"}, "flowchart": {"curve": "basis", "nodeSpacing": 30, "rankSpacing": 55}}}%%
+flowchart LR
+    subgraph HW["Hardware Interface · GPIO Pull-Up"]
+        ENC("<b>EC11 Rotary Encoder</b><br/>Dimmer + Push Power")
+        SW("<b>10× Mechanical Switches</b><br/>Scenes & PC Sync")
     end
 
     subgraph PI["Raspberry Pi 4B · systemd (button_light.py)"]
-        GPIO["gpiozero Event Handler<br/>50 ms Debounce"]
-        DIAL["Brightness Timer<br/>200 ms Debounce"]
-        ASYNC["asyncio Dispatcher<br/>Non-Blocking"]
-        WORKER["Per-Plug Worker Threads<br/>Event Queue & State Coalescing"]
+        DIAL("<b>Brightness Timer</b><br/>200 ms Debounce")
+        GPIO("<b>gpiozero Handler</b><br/>50 ms Debounce")
+        ASYNC("<b>asyncio Dispatcher</b><br/>Non-Blocking")
+        WORKER("<b>Per-Plug Workers</b><br/>Queue & Coalescing")
     end
 
-    subgraph LAN["Local Network (Zero Cloud)"]
-        WIZ["WiZ Smart Bulbs<br/>UDP · 1.0 s Timeout"]
-        PC["OpenRGB SDK Server<br/>TCP :6742"]
-        TUYA["Tuya / Smart Life Plugs<br/>TCP :6668 · Single-Socket"]
+    subgraph LAN["Local Network · Zero Cloud"]
+        WIZ("<b>WiZ Smart Bulbs</b><br/>UDP · 1.0 s Timeout")
+        PC("<b>OpenRGB SDK</b><br/>TCP :6742")
+        TUYA("<b>Tuya Smart Plugs</b><br/>TCP :6668 · Single-Socket")
     end
 
-    SW -->|"Scene / PC Sync"| GPIO
-    ENC -->|"Push: Master Power"| GPIO
-    ENC -->|"Rotate: Brightness"| DIAL
+    ENC -->|"Rotate"| DIAL
+    ENC -->|"Push"| GPIO
+    SW -->|"Scene / Sync"| GPIO
 
     DIAL --> ASYNC
     GPIO --> ASYNC
-    GPIO -->|"Power Toggle"| WORKER
+    GPIO -->|"Power"| WORKER
 
-    ASYNC -->|"UDP Broadcast"| WIZ
-    ASYNC -->|"If PC Sync Bound"| PC
-    WORKER -->|"3× Retry + Socket Close"| TUYA
+    ASYNC -->|"UDP"| WIZ
+    ASYNC -->|"If Bound"| PC
+    WORKER -->|"3× Retry"| TUYA
+
+    classDef hw fill:#0f172a,stroke:#38bdf8,stroke-width:1.5px,color:#e2e8f0
+    classDef pi fill:#1f1218,stroke:#e11d48,stroke-width:1.5px,color:#f8fafc
+    classDef wiz fill:#1f190f,stroke:#f59e0b,stroke-width:1.5px,color:#fef3c7
+    classDef rgb fill:#1b1226,stroke:#a855f7,stroke-width:1.5px,color:#f3e8ff
+    classDef tuya fill:#0d1f1a,stroke:#10b981,stroke-width:1.5px,color:#d1fae5
+
+    class ENC,SW hw
+    class DIAL,GPIO,ASYNC,WORKER pi
+    class WIZ wiz
+    class PC rgb
+    class TUYA tuya
+
+    style HW fill:#0b1120,stroke:#38bdf8,stroke-width:1px,stroke-dasharray: 5 5,color:#7dd3fc
+    style PI fill:#160d12,stroke:#e11d48,stroke-width:1px,stroke-dasharray: 5 5,color:#fda4af
+    style LAN fill:#0d1117,stroke:#475569,stroke-width:1px,stroke-dasharray: 5 5,color:#cbd5e1
+
+    linkStyle 0,1,2 stroke:#38bdf8,stroke-width:1.5px
+    linkStyle 3,4,5 stroke:#fb7185,stroke-width:1.5px
+    linkStyle 6 stroke:#f59e0b,stroke-width:1.5px
+    linkStyle 7 stroke:#a855f7,stroke-width:1.5px
+    linkStyle 8 stroke:#10b981,stroke-width:1.5px
 ```
 
 ### Engineering Notes: Solving Tuya Port `6668` Contention
@@ -85,22 +108,37 @@ To make local control reliable without freezing the rest of the macro-pad:
 All switches and encoder inputs use `gpiozero`'s built-in internal pull-up resistors (`bounce_time=0.05`). Every input simply shorts its assigned GPIO pin to **Ground (`GND`)** when pressed—**no 3.3V/5V power lines or external pull-up resistors are needed**.
 
 ```mermaid
+%%{init: {"theme": "dark", "themeVariables": {"edgeLabelBackground": "#0d1117", "fontFamily": "ui-sans-serif, system-ui, -apple-system, sans-serif"}, "flowchart": {"curve": "basis", "nodeSpacing": 30, "rankSpacing": 60}}}%%
 flowchart LR
     subgraph INPUTS["Physical Inputs"]
-        S["10× Mechanical Switches<br/>Leg 1 (Daisy-Chained) & Leg 2"]
-        E["EC11 Rotary Encoder<br/>CLK · DT · SW · Common"]
+        S("<b>10× Mechanical Switches</b><br/>Leg 1 Common · Leg 2 Signal")
+        E("<b>EC11 Rotary Encoder</b><br/>CLK · DT · SW · Common")
     end
 
-    subgraph PI["Raspberry Pi 40-Pin Header (Internal Pull-Up)"]
-        GND["Common GND<br/>Pins 14, 34, 39"]
-        SWP["Switch GPIOs<br/>5, 6, 12, 13, 16, 19, 20, 21, 26, 27"]
-        ENCP["Encoder GPIOs<br/>CLK → 17 (Pin 11)<br/>DT → 22 (Pin 15)<br/>SW → 23 (Pin 16)"]
+    subgraph PI["Raspberry Pi 40-Pin Header · Internal Pull-Up"]
+        SWP("<b>Switch GPIOs</b><br/>5, 6, 12, 13, 16, 19, 20, 21, 26, 27")
+        GND("<b>Common GND</b><br/>Physical Pins 14, 34, 39")
+        ENCP("<b>Encoder GPIOs</b><br/>CLK → 17 (Pin 11) · DT → 22 (Pin 15)<br/>SW → 23 (Pin 16)")
     end
 
-    S -->|"All Leg 1s"| GND
     S -->|"Individual Leg 2s"| SWP
+    S -->|"All Leg 1s"| GND
     E -->|"Center + SW GND"| GND
     E -->|"CLK / DT / SW"| ENCP
+
+    classDef hw fill:#0f172a,stroke:#38bdf8,stroke-width:1.5px,color:#e2e8f0
+    classDef pi fill:#1f1218,stroke:#e11d48,stroke-width:1.5px,color:#f8fafc
+    classDef gnd fill:#161b22,stroke:#94a3b8,stroke-width:1.5px,color:#cbd5e1
+
+    class S,E hw
+    class SWP,ENCP pi
+    class GND gnd
+
+    style INPUTS fill:#0b1120,stroke:#38bdf8,stroke-width:1px,stroke-dasharray: 5 5,color:#7dd3fc
+    style PI fill:#160d12,stroke:#e11d48,stroke-width:1px,stroke-dasharray: 5 5,color:#fda4af
+
+    linkStyle 0,3 stroke:#38bdf8,stroke-width:1.5px
+    linkStyle 1,2 stroke:#94a3b8,stroke-width:1.5px,stroke-dasharray: 4 3
 ```
 
 > **Wiring Tips:**
